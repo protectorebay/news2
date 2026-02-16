@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crypto/Trading Headlines Ticker</title>
+
+  <style>
+    body { margin: 0; background: #000; color: #fff; }
+
+    .ticker {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 40px;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+      white-space: nowrap;
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      z-index: 10000;
+      border-top: 1px solid #333;
+    }
+
+    .ticker-content {
+      display: inline-block;
+      padding-left: 100%;
+      animation: scroll linear infinite;
+      font-weight: bold; /* bold text pre celý ticker */
+    }
+
+    .ticker-content a {
+      color: #fff;
+      text-decoration: none;
+      margin-right: 40px;
+      font-weight: bold; /* bold aj pre odkazy */
+    }
+
+    .ticker-content a:hover {
+      text-decoration: underline;
+    }
+
+    @keyframes scroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-100%); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ticker">
+    <div class="ticker-content" id="ticker-content">
+      Loading headlines...
+    </div>
+  </div>
+
+  <script>
+    const feeds = [
+      'https://www.coindesk.com/arc/outboundfeeds/rss/',
+      'https://cointelegraph.com/rss'
+    ];
+
+    const content = document.getElementById('ticker-content');
+
+    async function fetchFeed(url) {
+      try {
+        const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}`;
+
+        const res = await fetch(proxyUrl);
+        if (!res.ok) throw new Error("Network response not ok");
+
+        const data = await res.json();
+        if (!data.items || !data.items.length) {
+          throw new Error("Empty feed");
+        }
+
+        return data.items.slice(0, 10).map(item => ({
+          title: item.title,
+          link: item.link
+        }));
+
+      } catch (err) {
+        console.warn("Feed failed:", url, err);
+        return [];
+      }
+    }
+
+    async function loadHeadlines() {
+      try {
+        let headlines = [];
+
+        for (let feed of feeds) {
+          const items = await fetchFeed(feed);
+          headlines = headlines.concat(items);
+        }
+
+        if (!headlines.length) {
+          content.innerHTML =
+            '<span style="margin-right:40px;">Market News Updating...</span>';
+          return;
+        }
+
+        content.innerHTML = headlines
+          .map(h => `<a href="${h.link}" target="_blank">${h.title}</a>`)
+          .join('');
+
+        // Dynamická rýchlosť scrollovania
+        const contentWidth = content.scrollWidth;
+        const viewportWidth = content.parentElement.offsetWidth;
+        const baseSpeed = 100; // pixels per second
+
+        let duration = (contentWidth + viewportWidth) / baseSpeed;
+        duration *= 1.1;
+
+        content.style.animationDuration = duration + 's';
+
+      } catch (e) {
+        console.error("Load error:", e);
+        content.innerHTML =
+          '<span style="margin-right:40px;">Market News Temporarily Unavailable</span>';
+      }
+    }
+
+    // Spusti hneď
+    loadHeadlines();
+
+    // Refresh RSS každých 5 minút
+    setInterval(loadHeadlines, 5 * 60 * 1000);
+  </script>
+
+</body>
+</html>
